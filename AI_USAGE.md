@@ -13,3 +13,4 @@
    - Renamed returning-customer action from `WINBACK_OFFER` to `WELCOME_BACK` (since an incoming order means they already returned).
    - Switched customer spend/count tracking from incremental counters to SQL recomputation (`COUNT`/`SUM`/`MAX` excluding `cancelled`, `failed`, `refunded`) for guaranteed idempotency.
    - Routed `/simulate/order` through the same HMAC-SHA256 signed webhook path so security verification is tested live.
+3. **Phase 2A (Models & Repositories):** Generated Pydantic schemas, SQLite schema, and `CRMRepository` with Gemini; peer-reviewed with Claude (identifying UTC timestamp normalization, thread-locking, and current-order exclusion for `WELCOME_BACK` to address in Phase 2B) and verified with 4 `pytest` unit tests.
