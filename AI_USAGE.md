@@ -14,3 +14,9 @@
    - Switched customer spend/count tracking from incremental counters to SQL recomputation (`COUNT`/`SUM`/`MAX` excluding `cancelled`, `failed`, `refunded`) for guaranteed idempotency.
    - Routed `/simulate/order` through the same HMAC-SHA256 signed webhook path so security verification is tested live.
 3. **Phase 2A (Models & Repositories):** Generated Pydantic schemas, SQLite schema, and `CRMRepository` with Gemini; peer-reviewed with Claude (identifying UTC timestamp normalization, thread-locking, and current-order exclusion for `WELCOME_BACK` to address in Phase 2B) and verified with 4 `pytest` unit tests.
+4. **Phase 2B (Adapter, Agent, Service & Peer-Reviewed Bug Fixes):** Built WooCommerce adapter, `CRMWorkflowAgent`, and `CRMService` with Gemini; peer-reviewed with Claude and caught & fixed 5 concrete flaws before wiring the API:
+   - `Decimal("NaN")`/`"Infinity"` bypassing `ValueError` in `parse_amount_minor` (added `dec.is_finite()` guard + unit tests).
+   - Potential lost drafts on webhook retries (wrapped `process_order_event` in an atomic SQLite transaction with `commit=False` on intermediate writes).
+   - Stale `PENDING_APPROVAL` drafts lingering after an order is cancelled/failed/refunded (added `reject_pending_for_order`).
+   - Guarded `update_communication_status` to only transition from `PENDING_APPROVAL` and preserved VIP customer tier during `WELCOME_BACK` actions.
+   - Added explicit `tool_calls` trace to `AgentDecision` + `communication_logs` and added 5 dedicated `CRMService` unit tests.

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 import sqlite3
 from typing import Optional
 
@@ -24,6 +25,7 @@ class CRMRepository:
         email: str,
         name: str,
         woo_customer_id: Optional[str] = None,
+        commit: bool = True,
     ) -> dict:
         normalized_email = email.strip().lower()
         now = utc_now_iso()
@@ -42,7 +44,8 @@ class CRMRepository:
                 """,
                 (name.strip(), woo_customer_id, existing["id"]),
             )
-            self.conn.commit()
+            if commit:
+                self.conn.commit()
             return self.get_customer_by_id(existing["id"])  # type: ignore[return-value]
 
         cursor = self.conn.execute(
@@ -52,7 +55,8 @@ class CRMRepository:
             """,
             (woo_customer_id, normalized_email, name.strip() or "Guest Customer", now),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
         return self.get_customer_by_id(cursor.lastrowid)  # type: ignore[arg-type, return-value]
 
     def get_customer_by_id(self, customer_id: int) -> Optional[dict]:
@@ -67,14 +71,19 @@ class CRMRepository:
         ).fetchall()
         return [dict(r) for r in rows]
 
-    def update_customer_segment(self, customer_id: int, segment: str) -> None:
+    def update_customer_segment(
+        self, customer_id: int, segment: str, commit: bool = True
+    ) -> None:
         self.conn.execute(
             "UPDATE customers SET segment = ? WHERE id = ?",
             (segment, customer_id),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
-    def recompute_customer_stats(self, customer_id: int) -> dict:
+    def recompute_customer_stats(
+        self, customer_id: int, commit: bool = True
+    ) -> dict:
         """Recompute order count, spend, and last_order_at excluding invalid statuses."""
         row = self.conn.execute(
             """
@@ -102,13 +111,14 @@ class CRMRepository:
                 customer_id,
             ),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
         return self.get_customer_by_id(customer_id)  # type: ignore[return-value]
 
     # ---------- Orders ----------
 
     def upsert_order(
-        self, customer_id: int, order: NormalizedWooOrder
+        self, customer_id: int, order: NormalizedWooOrder, commit: bool = True
     ) -> tuple[dict, bool, Optional[str]]:
         """
         Upsert an order by woo_order_id.
@@ -142,7 +152,8 @@ class CRMRepository:
                     existing["id"],
                 ),
             )
-            self.conn.commit()
+            if commit:
+                self.conn.commit()
             updated = self.get_order_by_id(existing["id"])
             return updated, False, prev_status  # type: ignore[return-value]
 
@@ -166,7 +177,8 @@ class CRMRepository:
                 now,
             ),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
         created = self.get_order_by_id(cursor.lastrowid)  # type: ignore[arg-type]
         return created, True, None  # type: ignore[return-value]
 
@@ -211,18 +223,23 @@ class CRMRepository:
     # ---------- Communication Logs ----------
 
     def create_communication_if_not_exists(
-        self, customer_id: int, order_id: int, decision: AgentDecision
+        self,
+        customer_id: int,
+        order_id: int,
+        decision: AgentDecision,
+        commit: bool = True,
     ) -> Optional[dict]:
         """Inserts a PENDING_APPROVAL draft; returns None if (order_id, action_type) exists."""
         now = utc_now_iso()
+        tool_trace_json = json.dumps(decision.tool_calls)
         try:
             cursor = self.conn.execute(
                 """
                 INSERT INTO communication_logs (
                     customer_id, order_id, segment, action_type,
-                    subject, body, reasoning, status, created_at, updated_at
+                    subject, body, reasoning, tool_trace, status, created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', ?, ?)
                 """,
                 (
                     customer_id,
@@ -232,11 +249,13 @@ class CRMRepository:
                     decision.subject,
                     decision.body,
                     decision.reasoning,
+                    tool_trace_json,
                     now,
                     now,
                 ),
             )
-            self.conn.commit()
+            if commit:
+                self.conn.commit()
             return self.get_communication_by_id(cursor.lastrowid)  # type: ignore[arg-type]
         except sqlite3.IntegrityError:
             return None
@@ -260,18 +279,39 @@ class CRMRepository:
         return [dict(r) for r in rows]
 
     def update_communication_status(
-        self, comm_id: int, new_status: str
+        self, comm_id: int, new_status: str, commit: bool = True
     ) -> Optional[dict]:
+        """Only transitions drafts currently in PENDING_APPROVAL."""
         now = utc_now_iso()
         cursor = self.conn.execute(
             """
             UPDATE communication_logs
             SET status = ?, updated_at = ?
-            WHERE id = ?
+            WHERE id = ? AND status = 'PENDING_APPROVAL'
             """,
             (new_status, now, comm_id),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
         if cursor.rowcount == 0:
             return None
         return self.get_communication_by_id(comm_id)
+
+    def reject_pending_for_order(
+        self, order_id: int, reason_note: str, commit: bool = True
+    ) -> int:
+        """Auto-reject stale PENDING_APPROVAL drafts when an order is cancelled/failed/refunded."""
+        now = utc_now_iso()
+        cursor = self.conn.execute(
+            """
+            UPDATE communication_logs
+            SET status = 'REJECTED',
+                reasoning = reasoning || ' [' || ? || ']',
+                updated_at = ?
+            WHERE order_id = ? AND status = 'PENDING_APPROVAL'
+            """,
+            (reason_note, now, order_id),
+        )
+        if commit:
+            self.conn.commit()
+        return cursor.rowcount

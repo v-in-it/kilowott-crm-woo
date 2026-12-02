@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS communication_logs (
     subject TEXT NOT NULL,
     body TEXT NOT NULL,
     reasoning TEXT NOT NULL,
+    tool_trace TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,

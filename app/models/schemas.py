@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 OrderStatus = Literal[
@@ -65,6 +65,7 @@ class AgentDecision(BaseModel):
     subject: str
     body: str
     reasoning: str
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class CommunicationLogOut(BaseModel):
@@ -76,6 +77,7 @@ class CommunicationLogOut(BaseModel):
     subject: str
     body: str
     reasoning: str
+    tool_trace: str = "[]"
     status: CommStatus
     created_at: str
     updated_at: str
