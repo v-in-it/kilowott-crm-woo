@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from app.adapters.woocommerce_adapter import MockWooAdapter
@@ -77,3 +78,60 @@ def test_agent_failure_rolls_back_order_and_customer(service, monkeypatch):
     assert len(service.list_orders()) == 0
     assert len(service.list_customers()) == 0
     assert len(service.list_communications()) == 0
+
+
+def test_sparse_order_does_not_overwrite_real_customer_name(service):
+    service.process_order_event(
+        {
+            "id": 601,
+            "customer_id": 0,
+            "status": "processing",
+            "total": "1500.00",
+            "billing": {
+                "first_name": "Asha",
+                "last_name": "Naik",
+                "email": "asha@example.com",
+            },
+        }
+    )
+    service.process_order_event(
+        {
+            "id": 602,
+            "customer_id": 0,
+            "status": "processing",
+            "total": "1200.00",
+            "billing": {"email": "asha@example.com"},
+        }
+    )
+    customers = service.list_customers()
+    assert len(customers) == 1
+    assert customers[0]["name"] == "Asha Naik"
+    assert customers[0]["total_orders"] == 2
+    assert customers[0]["total_spent_minor"] == 270000
+
+
+def test_concurrent_webhook_events_under_lock_are_consistent(service):
+    def _send(idx: int):
+        return service.process_order_event(
+            {
+                "id": 7000 + idx,
+                "customer_id": 0,
+                "status": "processing",
+                "total": "1000.00",
+                "billing": {
+                    "first_name": "Bulk",
+                    "last_name": "Buyer",
+                    "email": "bulk@example.com",
+                },
+            }
+        )
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(_send, range(20)))
+
+    assert len(results) == 20
+    customers = service.list_customers()
+    assert len(customers) == 1
+    assert customers[0]["total_orders"] == 20
+    assert customers[0]["total_spent_minor"] == 2000000
+    assert len(service.list_communications()) == 20

@@ -25,3 +25,4 @@
    - Added post-update `if updated is None: raise HTTPException(409)` race guards on approve/reject.
    - Simplified WooCommerce activation ping handling to ignore any non-JSON / missing-`id` payload regardless of headers.
    - Fixed `cancel_latest` single-item duplication (`x1 x1`), confirmed via `git status` that `crm_data.db` is ignored, manually verified approve/reject/cancel flows in the browser, and added 2 E2E tests (`NaN` → `400`, reject-then-approve → `409`) for 26 passing tests.
+   6. **Final Audit Fixes (Gemini + Claude):** Fixed sparse `"Guest Customer"` payloads overwriting real customer names in `upsert_customer`, prevented empty `WOOCOMMERCE_WEBHOOK_SECRET=""` from failing open, added a 20-request `ThreadPoolExecutor` concurrency test + name-overwrite test (bringing the suite to 28 passing tests: 21 unit + 7 E2E), and aligned `README.md` with honest limitations and PowerShell env-var setup.

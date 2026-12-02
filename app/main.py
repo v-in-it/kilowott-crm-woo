@@ -74,10 +74,11 @@ def create_app(
     webhook_secret: Optional[str] = None,
     seed_demo: bool = True,
 ) -> FastAPI:
+    env_secret = os.getenv("WOOCOMMERCE_WEBHOOK_SECRET")
     secret = (
         webhook_secret
         if webhook_secret is not None
-        else os.getenv("WOOCOMMERCE_WEBHOOK_SECRET", "demo-secret")
+        else (env_secret or "demo-secret")
     )
 
     conn = get_connection(db_path)

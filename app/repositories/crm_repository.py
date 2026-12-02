@@ -28,6 +28,7 @@ class CRMRepository:
         commit: bool = True,
     ) -> dict:
         normalized_email = email.strip().lower()
+        clean_name = name.strip()
         now = utc_now_iso()
 
         existing = self.conn.execute(
@@ -35,14 +36,19 @@ class CRMRepository:
         ).fetchone()
 
         if existing:
+            effective_name = (
+                existing["name"]
+                if (not clean_name or clean_name == "Guest Customer")
+                else clean_name
+            )
             self.conn.execute(
                 """
                 UPDATE customers
-                SET name = COALESCE(NULLIF(?, ''), name),
+                SET name = ?,
                     woo_customer_id = COALESCE(?, woo_customer_id)
                 WHERE id = ?
                 """,
-                (name.strip(), woo_customer_id, existing["id"]),
+                (effective_name, woo_customer_id, existing["id"]),
             )
             if commit:
                 self.conn.commit()
@@ -53,7 +59,7 @@ class CRMRepository:
             INSERT INTO customers (woo_customer_id, email, name, segment, created_at)
             VALUES (?, ?, ?, 'NEW', ?)
             """,
-            (woo_customer_id, normalized_email, name.strip() or "Guest Customer", now),
+            (woo_customer_id, normalized_email, clean_name or "Guest Customer", now),
         )
         if commit:
             self.conn.commit()
