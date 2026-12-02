@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kilowott WooCommerce AI CRM</title>
+  <style>
+    :root { --bg: #f4f6f9; --card: #ffffff; --text: #1e293b; --muted: #64748b; --primary: #2563eb; --green: #16a34a; --red: #dc2626; --amber: #d97706; --border: #e2e8f0; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+    .sim-bar { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .sim-bar strong { margin-right: 6px; font-size: 0.9rem; }
+    button { border: none; border-radius: 6px; padding: 8px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; background: var(--primary); color: #fff; }
+    button:hover { opacity: 0.9; }
+    button.btn-green { background: var(--green); }
+    button.btn-red { background: var(--red); }
+    button.btn-amber { background: var(--amber); }
+    button.btn-slate { background: #475569; }
+    .toast { margin-left: auto; font-size: 0.85rem; color: var(--green); font-weight: 600; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .stat-card .label { font-size: 0.8rem; color: var(--muted); }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+    .section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+    .section h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .draft-card { border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 12px; background: #fafbfd; }
+    .draft-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: #e2e8f0; color: #334155; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-sent { background: #dcfce7; color: #166534; }
+    .badge-rejected { background: #fee2e2; color: #991b1b; }
+    .badge-vip { background: #ede9fe; color: #5b21b6; }
+    .draft-body { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin: 8px 0; font-size: 0.9rem; }
+    .reasoning { font-size: 0.84rem; color: #334155; margin-bottom: 8px; }
+    .tools { font-size: 0.8rem; background: #f1f5f9; padding: 8px; border-radius: 6px; margin-bottom: 10px; font-family: ui-monospace, Consolas, monospace; }
+    .actions { display: flex; gap: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Kilowott WooCommerce AI CRM</h1>
+        <div class="subtitle">HMAC-Verified Webhook Ingestion &bull; Tool-Using CRM Agent &bull; Human-in-the-Loop Approval Gate</div>
+      </div>
+      <a href="/docs" target="_blank" style="color:var(--primary); font-weight:600; text-decoration:none;">Swagger API Docs &rarr;</a>
+    </header>
+
+    <div class="sim-bar">
+      <strong>Simulate Signed WooCommerce Event:</strong>
+      <button onclick="simulate('first_time')">+ First-Time Guest</button>
+      <button class="btn-green" onclick="simulate('vip')">+ VIP Order (₹14,500)</button>
+      <button class="btn-amber" onclick="simulate('on_hold')">+ On-Hold Order</button>
+      <button class="btn-slate" onclick="simulate('returning')">+ Returning (>90d Gap)</button>
+      <button class="btn-red" onclick="simulate('cancel_latest')">Cancel Latest Order</button>
+      <span id="toast" class="toast"></span>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><div class="label">Customers</div><div class="value" id="stat-customers">0</div></div>
+      <div class="stat-card"><div class="label">Tracked Orders</div><div class="value" id="stat-orders">0</div></div>
+      <div class="stat-card"><div class="label">Pending AI Approvals</div><div class="value" id="stat-pending">0</div></div>
+      <div class="stat-card"><div class="label">Approved (Mock Sent)</div><div class="value" id="stat-sent">0</div></div>
+    </div>
+
+    <div class="section">
+      <h2>AI Communication Approval Queue &amp; Log</h2>
+      <div id="comms-list">Loading...</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="section">
+        <h2>Customers</h2>
+        <table>
+          <thead><tr><th>Name / Email</th><th>Tier</th><th>Orders</th><th>Spend (INR)</th></tr></thead>
+          <tbody id="customers-body"></tbody>
+        </table>
+      </div>
+      <div class="section">
+        <h2>WooCommerce Orders</h2>
+        <table>
+          <thead><tr><th>Order #</th><th>Status</th><th>Items</th><th>Total</th></tr></thead>
+          <tbody id="orders-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const inr = (minor) => "₹" + (Number(minor || 0) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3500);
+    }
+
+    async function simulate(scenario) {
+      const res = await fetch("/simulate/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario })
+      });
+      const data = await res.json();
+      if (!res.ok) { showToast("Error: " + (data.detail || res.status)); return; }
+      showToast(`Signed webhook processed: Order #${data.order.woo_order_id} (${data.order.status})`);
+      await loadAll();
+    }
+
+    async function actOnDraft(id, action) {
+      const res = await fetch(`/communications/${id}/${action}`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) { showToast(data.detail || "Action failed"); return; }
+      showToast(action === "approve" ? `Draft #${id} Approved (Mock Send logged)` : `Draft #${id} Rejected`);
+      await loadAll();
+    }
+
+    function statusBadge(status) {
+      if (status === "PENDING_APPROVAL") return `<span class="badge badge-pending">PENDING APPROVAL</span>`;
+      if (status === "SENT") return `<span class="badge badge-sent">APPROVED (Mock Send)</span>`;
+      return `<span class="badge badge-rejected">REJECTED</span>`;
+    }
+
+    async function loadAll() {
+      const [customers, orders, comms] = await Promise.all([
+        fetch("/customers").then(r => r.json()),
+        fetch("/orders").then(r => r.json()),
+        fetch("/communications").then(r => r.json()),
+      ]);
+
+      document.getElementById("stat-customers").textContent = customers.length;
+      document.getElementById("stat-orders").textContent = orders.length;
+      document.getElementById("stat-pending").textContent = comms.filter(c => c.status === "PENDING_APPROVAL").length;
+      document.getElementById("stat-sent").textContent = comms.filter(c => c.status === "SENT").length;
+
+      document.getElementById("customers-body").innerHTML = customers.map(c => `
+        <tr>
+          <td><strong>${esc(c.name)}</strong><br><span style="color:var(--muted);font-size:0.8rem">${esc(c.email)}</span></td>
+          <td><span class="badge ${c.segment === 'VIP' ? 'badge-vip' : ''}">${esc(c.segment)}</span></td>
+          <td>${c.total_orders}</td>
+          <td>${inr(c.total_spent_minor)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="4">No customers yet.</td></tr>`;
+
+      document.getElementById("orders-body").innerHTML = orders.map(o => `
+        <tr>
+          <td><strong>#${esc(o.woo_order_id)}</strong></td>
+          <td><span class="badge">${esc(o.status)}</span></td>
+          <td>${esc(o.items_summary || "-")}</td>
+          <td>${inr(o.total_amount_minor)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="4">No orders yet.</td></tr>`;
+
+      document.getElementById("comms-list").innerHTML = comms.map(c => {
+        let toolsHtml = "";
+        try {
+          const calls = JSON.parse(c.tool_trace || "[]");
+          if (calls.length) {
+            toolsHtml = `<div class="tools"><strong>Agent Tool Trace:</strong><br>` +
+              calls.map(t => `&bull; ${esc(t.tool)}(${esc(JSON.stringify(t.args))}) &rarr; ${esc(t.result)}`).join("<br>") +
+              `</div>`;
+          }
+        } catch (_) {}
+
+        const buttons = c.status === "PENDING_APPROVAL"
+          ? `<div class="actions">
+               <button class="btn-green" onclick="actOnDraft(${c.id}, 'approve')">Approve (Mock Send)</button>
+               <button class="btn-red" onclick="actOnDraft(${c.id}, 'reject')">Reject</button>
+             </div>`
+          : "";
+
+        return `
+          <div class="draft-card">
+            <div class="draft-header">
+              <div>
+                <span class="badge badge-vip">${esc(c.action_type)}</span>
+                <span class="badge">Tier: ${esc(c.segment)}</span>
+                <span style="color:var(--muted);font-size:0.82rem;margin-left:6px;">Order ID #${c.order_id}</span>
+              </div>
+              ${statusBadge(c.status)}
+            </div>
+            <div><strong>Subject:</strong> ${esc(c.subject)}</div>
+            <div class="draft-body">${esc(c.body)}</div>
+            <div class="reasoning"><strong>Agent Reasoning:</strong> ${esc(c.reasoning)}</div>
+            ${toolsHtml}
+            ${buttons}
+          </div>
+        `;
+      }).join("") || `<p style="color:var(--muted)">No AI drafts yet. Click a simulator button above!</p>`;
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>

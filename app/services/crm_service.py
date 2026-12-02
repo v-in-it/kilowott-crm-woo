@@ -94,3 +94,7 @@ class CRMService:
     def reject_communication(self, comm_id: int) -> Optional[dict]:
         with self._lock:
             return self.repo.update_communication_status(comm_id, "REJECTED")
+
+    def get_communication_by_id(self, comm_id: int) -> Optional[dict]:
+        with self._lock:
+            return self.repo.get_communication_by_id(comm_id)

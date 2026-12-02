@@ -20,3 +20,8 @@
    - Stale `PENDING_APPROVAL` drafts lingering after an order is cancelled/failed/refunded (added `reject_pending_for_order`).
    - Guarded `update_communication_status` to only transition from `PENDING_APPROVAL` and preserved VIP customer tier during `WELCOME_BACK` actions.
    - Added explicit `tool_calls` trace to `AgentDecision` + `communication_logs` and added 5 dedicated `CRMService` unit tests.
+   5. **Phase 2C (FastAPI, Dashboard & E2E Tests):** Built the 8 API endpoints, offline dashboard, and E2E tests with Gemini; peer-reviewed with Claude and fixed 4 issues before committing:
+   - Added `get_communication_by_id` to `CRMService` for accurate `404` vs `409` responses.
+   - Added post-update `if updated is None: raise HTTPException(409)` race guards on approve/reject.
+   - Simplified WooCommerce activation ping handling to ignore any non-JSON / missing-`id` payload regardless of headers.
+   - Fixed `cancel_latest` single-item duplication (`x1 x1`), confirmed via `git status` that `crm_data.db` is ignored, manually verified approve/reject/cancel flows in the browser, and added 2 E2E tests (`NaN` → `400`, reject-then-approve → `409`) for 26 passing tests.
